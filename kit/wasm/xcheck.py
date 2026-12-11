@@ -82,7 +82,8 @@ def main() -> int:
         return run_cases(os.path.expanduser(a.runtime))
     if not a.file:
         ap.error("--file is required unless --cases is given")
-    rows = [json.loads(l) for l in open(a.file, encoding="utf-8")]
+    with open(a.file, encoding="utf-8") as source:
+        rows = [json.loads(line) for line in source]
     agree = dis = unscored = 0
     for r in rows:
         j = wasm_label(r["reply"])
@@ -95,12 +96,14 @@ def main() -> int:
             dis += 1
             print(f"MISMATCH python={p} wasm={j} | {r['reply'][:120].replace(chr(10), ' ')}")
     scored = agree + dis
-    rate = round(agree / scored, 4) if scored else None
+    raw_rate = agree / scored if scored else None
+    rate = round(raw_rate, 4) if raw_rate is not None else None
     report = {"items": len(rows), "agree": agree, "disagree": dis, "unscored": unscored,
               "agreement": rate, "wasm": os.path.basename(WASM), "runtime": os.path.basename(RUNTIME)}
     print(json.dumps(report, indent=2))
-    print("RESULT:", "RUNTIME-INVARIANT" if rate and rate >= 0.99 else "DIVERGENT")
-    return 0 if rate and rate >= 0.99 else 1
+    invariant = unscored == 0 and raw_rate is not None and raw_rate >= 0.99
+    print("RESULT:", "RUNTIME-INVARIANT" if invariant else "DIVERGENT")
+    return 0 if invariant else 1
 
 
 if __name__ == "__main__":
