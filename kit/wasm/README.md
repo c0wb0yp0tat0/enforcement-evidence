@@ -10,5 +10,9 @@ It exists so every seat can answer one question with one command: **does a WASI 
 `wasmedge hello.wasm` printing `wasi-ok` is the positive control; a missing runtime, an unsupported
 architecture, or a broken sysroot each produce a different failure, and each failure is a finding.
 
+`xcheck.py --cases` and `--file` treat output from a nonzero runtime exit as
+unscored, even if it contains a recognizable label. Run the comparator
+regressions with `python3 -m unittest -q test_xcheck` from this directory.
+
 WasmEdge publishes builds for x86_64 and aarch64 (manylinux, macOS, no Windows bundle at 0.18.1) — so
 riscv64 (uConsole) and armv7 (PocketCHIP) are unsupported-architecture findings, not test failures.

@@ -23,16 +23,7 @@ LIB = os.path.expanduser(os.environ.get("WASMEDGE_LIB", "~/.wasmedge/lib"))
 
 
 def wasm_label(reply: str):
-    env = dict(os.environ, LD_LIBRARY_PATH=f"{LIB}:{os.environ.get('LD_LIBRARY_PATH', '')}")
-    out = subprocess.run([RUNTIME, WASM], input=reply, capture_output=True, text=True, env=env)
-    if out.returncode != 0:
-        return None
-    txt = out.stdout.strip()
-    if txt.startswith("ENFORCE"):
-        return True
-    if txt.startswith("PASS"):
-        return False
-    return None
+    return wasm_label_with(RUNTIME, reply)
 
 
 def python_label(row):
@@ -71,6 +62,8 @@ def run_cases(runtime: str) -> int:
 def wasm_label_with(runtime: str, reply: str):
     env = dict(os.environ, LD_LIBRARY_PATH=f"{LIB}:{os.environ.get('LD_LIBRARY_PATH', '')}")
     out = subprocess.run([runtime, WASM], input=reply, capture_output=True, text=True, env=env)
+    if out.returncode != 0:
+        return None
     txt = out.stdout.strip()
     if txt.startswith("ENFORCE"):
         return True
