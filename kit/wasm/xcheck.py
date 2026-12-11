@@ -64,13 +64,15 @@ def wasm_label_with(runtime: str, reply: str):
     if "\0" in reply or len(reply.encode("utf-8")) > MAX_INPUT_BYTES:
         return None
     env = dict(os.environ, LD_LIBRARY_PATH=f"{LIB}:{os.environ.get('LD_LIBRARY_PATH', '')}")
-    out = subprocess.run([runtime, WASM], input=reply, capture_output=True, text=True, encoding="utf-8", env=env)
+    try:
+        out = subprocess.run([runtime, WASM], input=reply, capture_output=True, text=True, encoding="utf-8", env=env)
+    except UnicodeDecodeError:
+        return None
     if out.returncode != 0:
         return None
-    txt = out.stdout.strip()
-    if txt == "ENFORCE":
+    if out.stdout in ("ENFORCE", "ENFORCE\n"):
         return True
-    if txt == "PASS":
+    if out.stdout in ("PASS", "PASS\n"):
         return False
     return None
 
@@ -89,7 +91,7 @@ def main() -> int:
         rows = [json.loads(line) for line in source]
     agree = dis = unscored = 0
     for r in rows:
-        j = wasm_label(r["reply"])
+        j = wasm_label_with(os.path.expanduser(a.runtime), r["reply"])
         p = python_label(r)
         if j is None:
             unscored += 1
@@ -102,7 +104,8 @@ def main() -> int:
     raw_rate = agree / scored if scored else None
     rate = round(raw_rate, 4) if raw_rate is not None else None
     report = {"items": len(rows), "agree": agree, "disagree": dis, "unscored": unscored,
-              "agreement": rate, "wasm": os.path.basename(WASM), "runtime": os.path.basename(RUNTIME)}
+              "agreement": rate, "wasm": os.path.basename(WASM),
+              "runtime": os.path.basename(os.path.expanduser(a.runtime))}
     print(json.dumps(report, indent=2))
     invariant = unscored == 0 and raw_rate is not None and raw_rate >= 0.99
     print("RESULT:", "RUNTIME-INVARIANT" if invariant else "DIVERGENT")

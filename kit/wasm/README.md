@@ -12,7 +12,8 @@ architecture, or a broken sysroot each produce a different failure, and each fai
 
 `xcheck.py --cases` and `--file` treat output from a nonzero runtime exit as
 unscored, even if it contains a recognizable label; malformed or extra
-output is also unscored. Inputs containing NUL or over 65535 UTF-8 bytes are
+output is also unscored; only the token with an optional newline is accepted.
+Inputs containing NUL or over 65535 UTF-8 bytes are
 unscored because the current scorer cannot process them completely. `--file` can report
 runtime invariance only when every row is scored and the unrounded agreement
 meets the threshold. Run the comparator

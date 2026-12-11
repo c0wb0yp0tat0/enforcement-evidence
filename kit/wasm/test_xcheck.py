@@ -20,10 +20,16 @@ class RuntimeFailureTests(unittest.TestCase):
             self.assertIs(xcheck.wasm_label_with("runtime", "é" * 32767 + "x"), False)
 
     def test_corrupt_output_is_not_a_label(self):
-        for output in ("ENFORCE-corrupt", "PASS-extra", "PASS\nENFORCE"):
+        for output in ("ENFORCE-corrupt", "PASS-extra", "PASS\nENFORCE", " PASS ",
+                       "\nENFORCE\n", "PASS\n\n"):
             result = subprocess.CompletedProcess(["runtime"], 0, stdout=output, stderr="")
             with self.subTest(output=output), patch.object(xcheck.subprocess, "run", return_value=result):
                 self.assertIsNone(xcheck.wasm_label_with("runtime", "reply"))
+
+    def test_invalid_utf8_output_is_unscored(self):
+        error = UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid")
+        with patch.object(xcheck.subprocess, "run", side_effect=error):
+            self.assertIsNone(xcheck.wasm_label_with("runtime", "reply"))
 
     def test_nonzero_runtime_output_is_unscored(self):
         failed = subprocess.CompletedProcess(["runtime"], 23, stdout="ENFORCE\n", stderr="failed")
@@ -49,7 +55,7 @@ class RuntimeFailureTests(unittest.TestCase):
             with patch.object(xcheck.subprocess, "run", side_effect=runtime), \
                  patch("sys.argv", ["xcheck.py", "--file", str(path)]):
                 self.assertNotEqual(xcheck.main(), 0)
-            with patch.object(xcheck, "wasm_label", side_effect=[True, False]), \
+            with patch.object(xcheck, "wasm_label_with", side_effect=[True, False]), \
                  patch("sys.argv", ["xcheck.py", "--file", str(path)]):
                 self.assertEqual(xcheck.main(), 0)
 
@@ -59,10 +65,20 @@ class RuntimeFailureTests(unittest.TestCase):
             row = json.dumps({"reply": "one", "declared": "block"}) + "\n"
             path.write_text(row * 20000)
             labels = iter([True] * 19799 + [False] * 201)
-            with patch.object(xcheck, "wasm_label", side_effect=lambda reply: next(labels)), \
+            with patch.object(xcheck, "wasm_label_with", side_effect=lambda runtime, reply: next(labels)), \
                  patch("sys.argv", ["xcheck.py", "--file", str(path)]), \
                  patch("builtins.print"):
                 self.assertNotEqual(xcheck.main(), 0)
+
+    def test_file_uses_requested_runtime(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "rows.jsonl"
+            path.write_text(json.dumps({"reply": "one", "declared": "block"}) + "\n")
+            result = subprocess.CompletedProcess(["chosen-runtime"], 0, stdout="ENFORCE\n", stderr="")
+            with patch.object(xcheck.subprocess, "run", return_value=result) as run, \
+                 patch("sys.argv", ["xcheck.py", "--file", str(path), "--runtime", "/chosen/runtime"]):
+                self.assertEqual(xcheck.main(), 0)
+                self.assertEqual(run.call_args.args[0][0], "/chosen/runtime")
 
 
 if __name__ == "__main__":
