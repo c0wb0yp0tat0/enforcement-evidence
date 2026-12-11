@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import subprocess
 import tempfile
@@ -9,6 +11,14 @@ import xcheck
 
 
 class RuntimeFailureTests(unittest.TestCase):
+    def test_unavailable_runtime_is_reported_as_unscored(self):
+        for error in (FileNotFoundError("missing runtime"), PermissionError("runtime not executable")):
+            stderr = io.StringIO()
+            with self.subTest(error=error), patch.object(xcheck.subprocess, "run", side_effect=error), \
+                 contextlib.redirect_stderr(stderr):
+                self.assertIsNone(xcheck.wasm_label_with("runtime", "reply"))
+                self.assertIn(str(error), stderr.getvalue())
+
     def test_scorer_input_limit_and_nul_are_not_silently_truncated(self):
         result = subprocess.CompletedProcess(["runtime"], 0, stdout="PASS\n", stderr="")
         with patch.object(xcheck.subprocess, "run", return_value=result) as run:

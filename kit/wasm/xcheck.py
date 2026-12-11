@@ -66,7 +66,8 @@ def wasm_label_with(runtime: str, reply: str):
     env = dict(os.environ, LD_LIBRARY_PATH=f"{LIB}:{os.environ.get('LD_LIBRARY_PATH', '')}")
     try:
         out = subprocess.run([runtime, WASM], input=reply, capture_output=True, text=True, encoding="utf-8", env=env)
-    except UnicodeDecodeError:
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"runtime output unavailable: {error}", file=sys.stderr)
         return None
     if out.returncode != 0:
         return None
