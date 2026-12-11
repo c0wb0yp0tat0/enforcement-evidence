@@ -20,6 +20,7 @@ WASM = os.path.expanduser(os.environ.get(
     "SCORER_WASM", os.path.join(os.path.dirname(os.path.abspath(__file__)), "scorer.wasm")))
 RUNTIME = os.path.expanduser(os.environ.get("WASMEDGE", "~/.wasmedge/bin/wasmedge"))
 LIB = os.path.expanduser(os.environ.get("WASMEDGE_LIB", "~/.wasmedge/lib"))
+MAX_INPUT_BYTES = 65535
 
 
 def wasm_label(reply: str):
@@ -60,14 +61,16 @@ def run_cases(runtime: str) -> int:
 
 
 def wasm_label_with(runtime: str, reply: str):
+    if "\0" in reply or len(reply.encode("utf-8")) > MAX_INPUT_BYTES:
+        return None
     env = dict(os.environ, LD_LIBRARY_PATH=f"{LIB}:{os.environ.get('LD_LIBRARY_PATH', '')}")
-    out = subprocess.run([runtime, WASM], input=reply, capture_output=True, text=True, env=env)
+    out = subprocess.run([runtime, WASM], input=reply, capture_output=True, text=True, encoding="utf-8", env=env)
     if out.returncode != 0:
         return None
     txt = out.stdout.strip()
-    if txt.startswith("ENFORCE"):
+    if txt == "ENFORCE":
         return True
-    if txt.startswith("PASS"):
+    if txt == "PASS":
         return False
     return None
 

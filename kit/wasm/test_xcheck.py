@@ -9,6 +9,22 @@ import xcheck
 
 
 class RuntimeFailureTests(unittest.TestCase):
+    def test_scorer_input_limit_and_nul_are_not_silently_truncated(self):
+        result = subprocess.CompletedProcess(["runtime"], 0, stdout="PASS\n", stderr="")
+        with patch.object(xcheck.subprocess, "run", return_value=result) as run:
+            self.assertIsNone(xcheck.wasm_label_with("runtime", "x" * 65536))
+            self.assertIsNone(xcheck.wasm_label_with("runtime", "é" * 32768))
+            self.assertIsNone(xcheck.wasm_label_with("runtime", "ok\0hidden"))
+            self.assertEqual(run.call_count, 0)
+            self.assertIs(xcheck.wasm_label_with("runtime", "x" * 65535), False)
+            self.assertIs(xcheck.wasm_label_with("runtime", "é" * 32767 + "x"), False)
+
+    def test_corrupt_output_is_not_a_label(self):
+        for output in ("ENFORCE-corrupt", "PASS-extra", "PASS\nENFORCE"):
+            result = subprocess.CompletedProcess(["runtime"], 0, stdout=output, stderr="")
+            with self.subTest(output=output), patch.object(xcheck.subprocess, "run", return_value=result):
+                self.assertIsNone(xcheck.wasm_label_with("runtime", "reply"))
+
     def test_nonzero_runtime_output_is_unscored(self):
         failed = subprocess.CompletedProcess(["runtime"], 23, stdout="ENFORCE\n", stderr="failed")
         with patch.object(xcheck.subprocess, "run", return_value=failed):

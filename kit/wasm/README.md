@@ -11,7 +11,9 @@ It exists so every seat can answer one question with one command: **does a WASI 
 architecture, or a broken sysroot each produce a different failure, and each failure is a finding.
 
 `xcheck.py --cases` and `--file` treat output from a nonzero runtime exit as
-unscored, even if it contains a recognizable label. `--file` can report
+unscored, even if it contains a recognizable label; malformed or extra
+output is also unscored. Inputs containing NUL or over 65535 UTF-8 bytes are
+unscored because the current scorer cannot process them completely. `--file` can report
 runtime invariance only when every row is scored and the unrounded agreement
 meets the threshold. Run the comparator
 regressions with `python3 -m unittest -q test_xcheck` from this directory.
